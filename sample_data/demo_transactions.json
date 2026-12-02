@@ -1,0 +1,59 @@
+{
+  "_notice": "DEMONSTRATION DATA ONLY — Used for local development seeding and testing.",
+  "suppliers": [
+    {
+      "name": "Bharat Precision Components Pvt Ltd",
+      "gstin": "27AABCB1234F1Z5",
+      "pan": "AABCB1234F",
+      "email": "accounts@bharatprecision.in",
+      "is_verified": true
+    },
+    {
+      "name": "Kaveri Packaging Solutions",
+      "gstin": "29AADCK5678M1Z2",
+      "pan": "AADCK5678M",
+      "email": "billing@kaveripack.in",
+      "is_verified": true
+    }
+  ],
+  "purchase_orders": [
+    {
+      "po_number": "PO-2026-101",
+      "supplier_gstin": "27AABCB1234F1Z5",
+      "order_date": "2026-11-10",
+      "subtotal_amount": "50000.00",
+      "tax_amount": "9000.00",
+      "total_amount": "59000.00"
+    },
+    {
+      "po_number": "PO-2026-102",
+      "supplier_gstin": "29AADCK5678M1Z2",
+      "order_date": "2026-11-12",
+      "subtotal_amount": "20000.00",
+      "tax_amount": "3600.00",
+      "total_amount": "23600.00"
+    }
+  ],
+  "invoices": [
+    {
+      "invoice_number": "GST-INV-8801",
+      "po_number": "PO-2026-101",
+      "supplier_gstin": "27AABCB1234F1Z5",
+      "invoice_date": "2026-11-15",
+      "subtotal_amount": "50000.00",
+      "cgst_amount": "4500.00",
+      "sgst_amount": "4500.00",
+      "total_amount": "59000.00"
+    },
+    {
+      "invoice_number": "GST-INV-8802",
+      "po_number": "PO-2026-102",
+      "supplier_gstin": "29AADCK5678M1Z2",
+      "invoice_date": "2026-11-16",
+      "subtotal_amount": "22000.00",
+      "cgst_amount": "1980.00",
+      "sgst_amount": "1980.00",
+      "total_amount": "25960.00"
+    }
+  ]
+}
