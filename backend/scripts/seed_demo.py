@@ -7,7 +7,8 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from app.db.models import GoodsReceipt, Invoice, PurchaseOrder, Supplier
+from app.core.security import hash_password
+from app.db.models import GoodsReceipt, Invoice, Organization, PurchaseOrder, Supplier, User
 from app.db.session import SessionLocal
 
 
@@ -16,6 +17,31 @@ def seed() -> None:
     payload = json.loads(data_path.read_text(encoding="utf-8"))
 
     with SessionLocal() as db:
+        org = db.scalar(select(Organization).where(Organization.gstin == "27AABCL0000A1Z5"))
+        if org is None:
+            org = Organization(name="Demo MSME Enterprises", gstin="27AABCL0000A1Z5", is_active=True)
+            db.add(org)
+            db.flush()
+
+        demo_users = [
+            ("admin@msme.in", "Admin User", "ADMIN", "AdminPass123!"),
+            ("manager@msme.in", "Anita Sharma (Finance Manager)", "FINANCE_MANAGER", "ManagerPass123!"),
+            ("accountant@msme.in", "Rohan Verma (Accountant)", "ACCOUNTANT", "Accountant123!"),
+            ("viewer@msme.in", "Audit Viewer", "VIEWER", "ViewerPass123!"),
+        ]
+        for email, full_name, role, pw in demo_users:
+            existing_u = db.scalar(select(User).where(User.email == email))
+            if existing_u is None:
+                db.add(
+                    User(
+                        organization_id=org.id,
+                        email=email,
+                        full_name=full_name,
+                        password_hash=hash_password(pw),
+                        role=role,
+                        is_active=True,
+                    )
+                )
         supplier_map: dict[str, Supplier] = {}
         for s in payload["suppliers"]:
             existing = db.scalar(select(Supplier).where(Supplier.gstin == s["gstin"]))

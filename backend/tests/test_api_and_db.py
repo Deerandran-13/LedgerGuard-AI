@@ -111,14 +111,14 @@ def test_file_upload_validation(client: TestClient) -> None:
     assert valid_pdf.status_code == 201
     uploaded = valid_pdf.json()
     assert uploaded["original_filename"] == "inv_001.pdf"
-    assert uploaded["category"] == "INVOICE"
-    assert uploaded["extraction_status"] == "mock_extracted"
+    assert uploaded["category"] == "SUPPLIER_INVOICE"
+    assert uploaded["extraction_status"] == "uploaded"
 
 
 def test_api_validation_rejects_invalid_category(client: TestClient) -> None:
     response = client.post(
         "/api/v1/documents/upload",
-        data={"category": "UNKNOWN"},
+        data={"category": "NOT_A_VALID_CATEGORY"},
         files={"file": ("doc.pdf", b"%PDF-1.4", "application/pdf")},
     )
     assert response.status_code == 422

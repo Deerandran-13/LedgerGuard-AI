@@ -5,9 +5,10 @@ import {
   GitCompare,
   History,
   LayoutDashboard,
+  LogOut,
   ShieldCheck,
 } from "lucide-react";
-import type { HealthStatus, PageKey } from "../../types";
+import type { AuthUser, HealthStatus, PageKey } from "../../types";
 
 interface SidebarProps {
   activePage: PageKey;
@@ -15,11 +16,13 @@ interface SidebarProps {
   health: HealthStatus | null;
   healthLoading: boolean;
   healthError: string | null;
+  user: AuthUser | null;
+  onLogout: () => void;
 }
 
-const NAV_ITEMS: { key: PageKey; label: string; icon: typeof LayoutDashboard }[] = [
+const NAV_ITEMS: { key: PageKey; label: string; icon: typeof LayoutDashboard; roles?: string[] }[] = [
   { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { key: "documents", label: "Document Upload", icon: FileUp },
+  { key: "documents", label: "Document Upload", icon: FileUp, roles: ["ADMIN", "FINANCE_MANAGER", "ACCOUNTANT"] },
   { key: "reconciliation", label: "Reconciliation", icon: GitCompare },
   { key: "risk", label: "Risk Analysis", icon: AlertTriangle },
   { key: "approvals", label: "Approval Center", icon: CheckSquare },
@@ -32,8 +35,14 @@ export function Sidebar({
   health,
   healthLoading,
   healthError,
+  user,
+  onLogout,
 }: SidebarProps) {
   const isHealthy = health?.status === "healthy" && health?.database === "connected";
+  const userRole = (user?.role ?? "VIEWER").toUpperCase();
+  const visibleItems = NAV_ITEMS.filter(
+    (item) => !item.roles || item.roles.includes(userRole)
+  );
 
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
@@ -50,7 +59,7 @@ export function Sidebar({
       </div>
 
       <nav aria-label="Primary navigation" className="flex-1 space-y-1 p-3">
-        {NAV_ITEMS.map((item) => {
+        {visibleItems.map((item) => {
           const Icon = item.icon;
           const active = activePage === item.key;
           return (
@@ -71,7 +80,23 @@ export function Sidebar({
         })}
       </nav>
 
-      <div className="border-t border-slate-200 p-4">
+      <div className="border-t border-slate-200 p-4 space-y-3">
+        {user && (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+            <div className="min-w-0">
+              <p className="truncate font-medium text-slate-800">{user.full_name}</p>
+              <p className="text-[11px] font-medium text-blue-700">{user.role}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onLogout}
+              title="Sign out"
+              className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
           <div className="flex items-center justify-between">
             <span className="font-medium text-slate-700">API Health</span>

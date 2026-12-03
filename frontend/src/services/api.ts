@@ -1,8 +1,12 @@
 import type {
   ApprovalRecord,
   AuditLogRecord,
+  AuthOrganization,
+  AuthUser,
   DashboardSummary,
   DocumentCategory,
+  DocumentDetailRecord,
+  DocumentExtractionRecord,
   DocumentRecord,
   HealthStatus,
   ReconciliationRecord,
@@ -12,11 +16,27 @@ import type {
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8000/api/v1";
 
+const TOKEN_STORAGE_KEY = "ledgerguard_access_token";
+
+export function getStoredToken(): string | null {
+  return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+}
+
+export function setStoredToken(token: string | null): void {
+  if (token) {
+    window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  } else {
+    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getStoredToken();
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
       ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(init?.headers ?? {}),
     },
   });
@@ -39,8 +59,37 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   getHealth: () => request<HealthStatus>("/health"),
+  login: (email: string, password: string) =>
+    request<{
+      access_token: string;
+      token_type: string;
+      user: AuthUser;
+      organization: AuthOrganization | null;
+    }>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    }),
+  register: (payload: {
+    organization_name: string;
+    organization_gstin?: string;
+    email: string;
+    full_name: string;
+    password: string;
+  }) =>
+    request<{
+      access_token: string;
+      token_type: string;
+      user: AuthUser;
+      organization: AuthOrganization | null;
+    }>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getMe: () => request<AuthUser>("/auth/me"),
   getDashboardSummary: () => request<DashboardSummary>("/dashboard/summary"),
   getDocuments: () => request<DocumentRecord[]>("/documents"),
+  getDocumentDetail: (documentId: string) =>
+    request<DocumentDetailRecord>(`/documents/${documentId}`),
   uploadDocument: (category: DocumentCategory, file: File) => {
     const formData = new FormData();
     formData.append("category", category);
@@ -50,16 +99,69 @@ export const api = {
       body: formData,
     });
   },
+  uploadDocumentsBatch: (category: DocumentCategory, files: File[]) => {
+    const formData = new FormData();
+    formData.append("category", category);
+    files.forEach((f) => formData.append("files", f));
+    return request<{ uploaded_count: number; documents: DocumentRecord[] }>(
+      "/documents/upload-batch",
+      {
+        method: "POST",
+        body: formData,
+      }
+    );
+  },
+  processDocument: (documentId: string, force = false) =>
+    request<DocumentExtractionRecord>(
+      `/documents/${documentId}/process?force=${force}`,
+      { method: "POST" }
+    ),
+  getDocumentExtraction: (documentId: string) =>
+    request<DocumentExtractionRecord>(`/documents/${documentId}/extraction`),
+  correctDocumentExtraction: (
+    documentId: string,
+    correctedBy: string,
+    extractedData: Record<string, unknown>
+  ) =>
+    request<DocumentExtractionRecord>(`/documents/${documentId}/extraction`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        corrected_by: correctedBy,
+        extracted_data: extractedData,
+      }),
+    }),
   getSuppliers: () => request<SupplierRecord[]>("/suppliers"),
   getReconciliations: () => request<ReconciliationRecord[]>("/reconciliation"),
-  runReconciliation: (invoiceId?: string) =>
+  getReconciliation: (reconciliationId: string) =>
+    request<ReconciliationRecord>(`/reconciliation/${reconciliationId}`),
+  runReconciliation: (payload?: {
+    invoice_id?: string;
+    po_document_id?: string;
+    grn_document_id?: string;
+    invoice_document_id?: string;
+    use_sie?: boolean;
+  }) =>
     request<{ processed_count: number; reconciliations: ReconciliationRecord[] }>(
       "/reconciliation/run",
       {
         method: "POST",
-        body: JSON.stringify(invoiceId ? { invoice_id: invoiceId } : {}),
+        body: JSON.stringify(payload ?? {}),
       }
     ),
+  reviewReconciliation: (
+    reconciliationId: string,
+    reviewerName: string,
+    decision: "approved" | "rejected" | "needs_more_info",
+    notes?: string
+  ) =>
+    request<ReconciliationRecord>(`/reconciliation/${reconciliationId}/review`, {
+      method: "POST",
+      body: JSON.stringify({
+        reviewer_name: reviewerName,
+        decision,
+        notes: notes || null,
+      }),
+    }),
   getApprovals: () => request<ApprovalRecord[]>("/approvals"),
   decideApproval: (approvalId: string, decision: "approved" | "rejected", notes?: string) =>
     request<ApprovalRecord>(`/approvals/${approvalId}/decision`, {

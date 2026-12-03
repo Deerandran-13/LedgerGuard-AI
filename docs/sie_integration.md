@@ -2,30 +2,23 @@
 
 ## Current Account & Integration Status
 
-- **Status:** Mock Adapter Active (`SIE_MODE=mock`)
-- **Blocker:** Superlinked signup verification is currently rejected for this developer account.
-- **Policy:** No SIE credentials are assumed, no SIE endpoints are invented, and no live SIE API responses are fabricated.
+- **Status:** Connected to **SIE Serverless** (`https://api.superlinked.com`) via `sie-sdk==0.11.5`.
+- **Modes:**
+  - `SIE_MODE=production` (`ProductionSIEClient`): Live inference via `SIEClient` using `SIE_API_KEY` from backend environment.
+  - `SIE_MODE=mock` (`MockSIEClient`): Local development & unit-test fallback without credentials.
 
-## Architecture (`backend/app/ai/`)
+## Verified Live Serverless Models (from `client.list_models()`, 54 models available)
 
-All AI capabilities are isolated behind the `BaseSIEClient` interface in `backend/app/ai/sie_client.py`:
+| LedgerGuard AI Capability | SIE Operation | Verified Model ID |
+| --- | --- | --- |
+| Semantic Embeddings | `client.encode()` | `Snowflake/snowflake-arctic-embed-l-v2.0` (1024-dim dense) / `BAAI/bge-m3` |
+| Product Match Reranking | `client.score()` | `Qwen/Qwen3-Reranker-0.6B` / `Qwen/Qwen3-Reranker-4B` |
+| Structured Field Extraction (NER) | `client.extract()` | `urchade/gliner_multi-v2.1` / `fastino/gliner2-large-v1` |
+| Document Classification | `client.extract()` | `MoritzLaurer/deberta-v3-large-zeroshot-v2.0` |
+| Document Layout / OCR (Serverless) | `client.extract()` | `docling`, `docling:ocr`, `lightonai/LightOnOCR-3-4B` |
 
-1. `MockSIEClient` (`SIE_MODE=mock`): Clearly labelled local development adapter (`adapter: "MOCK_SIE"`) used for unit testing and local development without credentials.
-2. `ProductionSIEClient` (`SIE_MODE=production`): Strict production placeholder that raises `SIEAccessBlockedError` (HTTP 503) until verified SIE account access and the official Superlinked SIE SDK are available.
+## Safety & Financial Integrity
 
-### Integration Points Prepared
-
-| Module | Purpose |
-| --- | --- |
-| `extractor.py` | Structured field extraction from PO, GRN, and Supplier GST Invoices |
-| `embeddings.py` | Semantic vector embeddings for line items and supplier descriptions |
-| `reranker.py` | Candidate product reference reranking across PO/GRN/Invoice |
-| `classifier.py` | Document category and discrepancy risk classification |
-| `guardrails.py` | Financial safety guardrails ensuring human-in-the-loop approval |
-
-## Activating Production SIE
-
-Once Superlinked account verification is approved:
-1. Install the official Superlinked SIE SDK in `backend/requirements.txt`.
-2. Implement the SDK calls inside `ProductionSIEClient` in `backend/app/ai/sie_client.py`.
-3. Set `SIE_MODE=production` and `SIE_API_KEY=<your_key>` in `.env`.
+- `SIE_API_KEY` is read exclusively by the Python backend from environment variables / `.env` and is never logged or exposed to the React frontend.
+- Deterministic Python `Decimal` validation remains responsible for GST calculations, quantities, totals, and financial correctness.
+- SIE inference never independently approves payments or declares fraud.

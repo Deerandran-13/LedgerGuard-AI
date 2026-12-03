@@ -14,6 +14,9 @@ class AuditLog(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     actor_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
     )
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=True
+    )
     actor_name: Mapped[str] = mapped_column(String(255), default="system", nullable=False)
     action: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
     entity_type: Mapped[str] = mapped_column(String(50), index=True, nullable=False)

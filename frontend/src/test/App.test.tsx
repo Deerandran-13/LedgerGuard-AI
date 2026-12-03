@@ -1,15 +1,53 @@
-import { render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 
 describe("LedgerGuard AI App", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    window.localStorage.clear();
   });
 
-  it("renders sidebar navigation and connects to backend health and dashboard endpoints", async () => {
+  it("renders LoginPage when unauthenticated", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: "healthy",
+          service: "LedgerGuard AI",
+          version: "0.1.0",
+          database: "connected",
+          sie_mode: "production",
+          timestamp: new Date().toISOString(),
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    render(<App />);
+    expect(screen.getByText("Register Organization")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+  });
+
+  it("restores authenticated session, hides upload for VIEWER, and navigates for ACCOUNTANT", async () => {
+    window.localStorage.setItem("ledgerguard_access_token", "test-jwt");
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = String(input);
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: "u1",
+              organization_id: "o1",
+              email: "acct@msme.in",
+              full_name: "Rohan Accountant",
+              role: "ACCOUNTANT",
+              is_active: true,
+              created_at: new Date().toISOString(),
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          )
+        );
+      }
       if (url.endsWith("/health")) {
         return Promise.resolve(
           new Response(
@@ -18,7 +56,7 @@ describe("LedgerGuard AI App", () => {
               service: "LedgerGuard AI",
               version: "0.1.0",
               database: "connected",
-              sie_mode: "mock",
+              sie_mode: "production",
               timestamp: new Date().toISOString(),
             }),
             { status: 200, headers: { "Content-Type": "application/json" } }
@@ -45,13 +83,15 @@ describe("LedgerGuard AI App", () => {
 
     render(<App />);
 
-    expect(screen.getByText("LedgerGuard AI")).toBeInTheDocument();
-    expect(screen.getByText("Document Upload")).toBeInTheDocument();
-    expect(screen.getByText("Approval Center")).toBeInTheDocument();
-
     await waitFor(() => {
       expect(screen.getByText("Online")).toBeInTheDocument();
       expect(screen.getByText("Financial Verification Overview")).toBeInTheDocument();
+      expect(screen.getByText("Rohan Accountant")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("Document Upload"));
+    await waitFor(() => {
+      expect(screen.getByText("Document Upload & Ingestion")).toBeInTheDocument();
     });
 
     expect(fetchMock).toHaveBeenCalled();

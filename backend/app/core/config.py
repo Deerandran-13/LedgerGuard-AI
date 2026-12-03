@@ -34,7 +34,19 @@ class Settings(BaseSettings):
     # AI / SIE Integration
     SIE_API_KEY: str = ""
     SIE_MODE: str = "mock"  # "mock" | "production"
+    SIE_BASE_URL: str = "https://api.superlinked.com"
+    SIE_TIMEOUT_S: float = 30.0
+    SIE_EMBED_MODEL: str = "Snowflake/snowflake-arctic-embed-l-v2.0"
+    SIE_RERANK_MODEL: str = "Qwen/Qwen3-Reranker-0.6B"
+    SIE_EXTRACT_MODEL: str = "urchade/gliner_multi-v2.1"
     GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    GEMINI_TIMEOUT_S: float = 30.0
+
+    # Authentication & RBAC
+    JWT_SECRET_KEY: str = "dev-only-change-me-in-production-32bytes"
+    JWT_ALGORITHM: str = "HS256"
+    JWT_EXPIRE_MINUTES: int = 480
 
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),
