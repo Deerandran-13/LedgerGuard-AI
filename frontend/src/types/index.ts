@@ -43,6 +43,9 @@ export type PageKey =
   | "documents"
   | "document-preview"
   | "reconciliation"
+  | "suppliers"
+  | "intelligence"
+  | "agent"
   | "risk"
   | "approvals"
   | "audit";
@@ -199,4 +202,213 @@ export interface DashboardSummary {
   flagged_transactions: number;
   financial_discrepancy_amount: string;
   recent_activity: AuditLogRecord[];
+}
+
+export interface AnalyticsOverview {
+  total_invoice_value_processed: string;
+  total_documents_processed: number;
+  total_reconciliations: number;
+  matched_transactions: number;
+  review_required_transactions: number;
+  potential_discrepancy_value: string;
+  pending_approvals: number;
+  completed_approvals: number;
+  outcome_distribution: { outcome: string; count: number }[];
+  monthly_processing: {
+    month: string;
+    invoice_value: string;
+    review_value: string;
+    discrepancy_value: string;
+  }[];
+  discrepancy_distribution: { category: string; label: string; count: number }[];
+  approval_workflow: { pending: number; approved: number; rejected: number };
+}
+
+export interface SupplierIntelligence {
+  supplier_key: string;
+  supplier_name: string;
+  gstin: string | null;
+  invoices_processed: number;
+  total_invoice_value: string;
+  successful_reconciliations: number;
+  discrepancy_count: number;
+  repeated_discrepancy_categories?: string[];
+  pending_review_count: number;
+  historical_discrepancy_amount: string;
+  last_activity_at: string | null;
+  risk_indicator: {
+    level: string;
+    indicator_label?: string;
+    minimum_evidence_note?: string;
+    observed_discrepancy_rate: string | null;
+    formula: string;
+    factors: string[];
+  };
+}
+
+export interface SupplierDetail {
+  summary: SupplierIntelligence;
+  outcome_distribution: { outcome: string; count: number }[];
+  discrepancy_breakdown: Record<string, number>;
+  monthly_trend?: {
+    month: string;
+    reconciliations: number;
+    invoice_value: string;
+    discrepancy_value: string;
+  }[];
+  transactions: {
+    reconciliation_id: string;
+    invoice_number: string | null;
+    outcome: string;
+    risk_level: string;
+    invoice_total_amount: string;
+    discrepancy_amount: string;
+    review_decision: string | null;
+    created_at: string;
+  }[];
+  recent_audit_activity: {
+    id: string;
+    action: string;
+    actor_name: string;
+    details: string | null;
+    created_at: string;
+  }[];
+}
+
+export interface DuplicateFinding {
+  pair_key: string;
+  primary_document_id: string;
+  duplicate_document_id: string;
+  primary_filename: string;
+  duplicate_filename: string;
+  supplier_name: string | null;
+  supplier_gstin: string | null;
+  primary_invoice_number: string | null;
+  duplicate_invoice_number: string | null;
+  primary_total: string;
+  duplicate_total: string;
+  confidence_category: string;
+  signal_score: number;
+  signals: string[];
+  reasons: string[];
+  requires_human_review: boolean;
+  detected_at: string;
+}
+
+export interface FinancialExposure {
+  currency: string;
+  potential_exposure: string;
+  human_confirmed_discrepancy: string;
+  approved_correction_amount: string;
+  rejected_finding_amount: string;
+  total_supported_exposure: string;
+  methodology_note: string;
+  by_category: {
+    category: string;
+    label: string;
+    finding_count: number;
+    total_exposure: string;
+  }[];
+  items: {
+    reconciliation_id: string;
+    supplier_name: string | null;
+    invoice_number: string | null;
+    category: string;
+    expected_amount: string;
+    actual_amount: string;
+    difference_amount: string;
+    currency: string;
+    exposure_bucket: string;
+    review_status: string;
+    source_references: Record<string, any>;
+    explanation: string;
+  }[];
+}
+
+export interface PriorityItem {
+  reconciliation_id: string;
+  invoice_number: string | null;
+  supplier_name: string | null;
+  priority_level: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | string;
+  priority_score: number;
+  discrepancy_amount: string;
+  invoice_total_amount: string;
+  outcome: string;
+  review_status: string;
+  reasons: string[];
+  created_at: string;
+}
+
+export interface AgentMessage {
+  id: string;
+  conversation_id: string;
+  direction: string;
+  channel: string;
+  input_format: string;
+  language: string;
+  raw_text: string | null;
+  transcript: string | null;
+  transcription_confidence: string | null;
+  media_filename: string | null;
+  media_mime_type: string | null;
+  guard_passed: boolean | null;
+  guard_details: Record<string, any> | null;
+  created_at: string;
+}
+
+export interface PendingClarification {
+  id: string;
+  conversation_id: string;
+  field_name: string;
+  reason: string;
+  question_en: string;
+  question_ta: string;
+  question_sent: string;
+  status: string;
+  answer_text: string | null;
+  validated_value: string | null;
+  answered_by: string | null;
+  answered_at: string | null;
+  created_at: string;
+}
+
+export interface AgentConversation {
+  id: string;
+  channel: string;
+  external_contact_id: string | null;
+  preferred_language: string;
+  status: string;
+  linked_document_id: string | null;
+  linked_reconciliation_id: string | null;
+  normalized_payload: Record<string, any>;
+  last_guard_decision: Record<string, any> | null;
+  messages: AgentMessage[];
+  clarifications: PendingClarification[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WhatsAppStatus {
+  configured: boolean;
+  mode: string;
+  api_version: string;
+  webhook_verify_configured: boolean;
+  signature_verification_configured: boolean;
+  missing_env_vars: string[];
+}
+
+export interface ApprovalQueueItem {
+  id: string;
+  reconciliation_id: string;
+  decision: string;
+  notes: string | null;
+  decided_at: string | null;
+  created_at: string;
+  invoice_number: string | null;
+  supplier_name: string | null;
+  transaction_value: string;
+  discrepancy_amount: string;
+  outcome: string;
+  risk_level: string;
+  reviewed_by: string | null;
 }

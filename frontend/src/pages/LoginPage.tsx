@@ -58,6 +58,10 @@ export function LoginPage({ onAuthenticated }: LoginPageProps) {
           </div>
         </div>
 
+        <p className="rounded-lg border border-blue-100 bg-blue-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700">
+          LedgerGuard AI verifies Purchase Orders, Goods Receipt Notes, and GST invoices before payment approval, identifying discrepancies and potential financial exposure with explainable evidence and human oversight.
+        </p>
+
         <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-xs font-medium">
           <button
             type="button"

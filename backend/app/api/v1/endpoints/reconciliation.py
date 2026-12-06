@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -46,6 +46,8 @@ def _get_org_reconciliation(
 
 @router.get("", response_model=list[ReconciliationOut])
 def list_reconciliations(
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[ReconciliationOut]:
@@ -54,6 +56,8 @@ def list_reconciliations(
         select(Reconciliation)
         .options(selectinload(Reconciliation.discrepancies))
         .order_by(Reconciliation.created_at.desc())
+        .limit(limit)
+        .offset(offset)
     )
     if current_user.organization_id is not None:
         query = query.where(Reconciliation.organization_id == current_user.organization_id)

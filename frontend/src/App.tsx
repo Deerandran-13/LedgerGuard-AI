@@ -1,21 +1,50 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { LoadingState } from "./components/common/LoadingState";
 import { Sidebar } from "./components/common/Sidebar";
 import { useHealth } from "./hooks/useHealth";
-import { ApprovalCenterPage } from "./pages/ApprovalCenterPage";
-import { AuditLogsPage } from "./pages/AuditLogsPage";
-import { DashboardPage } from "./pages/DashboardPage";
-import { DocumentPreviewPage } from "./pages/DocumentPreviewPage";
-import { DocumentUploadPage } from "./pages/DocumentUploadPage";
 import { LoginPage } from "./pages/LoginPage";
-import { ReconciliationPage } from "./pages/ReconciliationPage";
-import { RiskAnalysisPage } from "./pages/RiskAnalysisPage";
 import { api, getStoredToken, setStoredToken } from "./services/api";
 import type { AuthOrganization, AuthUser, PageKey } from "./types";
+
+const ApprovalCenterPage = lazy(() =>
+  import("./pages/ApprovalCenterPage").then((m) => ({ default: m.ApprovalCenterPage }))
+);
+const AuditLogsPage = lazy(() =>
+  import("./pages/AuditLogsPage").then((m) => ({ default: m.AuditLogsPage }))
+);
+const DashboardPage = lazy(() =>
+  import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage }))
+);
+const DocumentPreviewPage = lazy(() =>
+  import("./pages/DocumentPreviewPage").then((m) => ({ default: m.DocumentPreviewPage }))
+);
+const DocumentUploadPage = lazy(() =>
+  import("./pages/DocumentUploadPage").then((m) => ({ default: m.DocumentUploadPage }))
+);
+const ReconciliationPage = lazy(() =>
+  import("./pages/ReconciliationPage").then((m) => ({ default: m.ReconciliationPage }))
+);
+const RiskAnalysisPage = lazy(() =>
+  import("./pages/RiskAnalysisPage").then((m) => ({ default: m.RiskAnalysisPage }))
+);
+const SuppliersPage = lazy(() =>
+  import("./pages/SuppliersPage").then((m) => ({ default: m.SuppliersPage }))
+);
+const FinancialIntelligencePage = lazy(() =>
+  import("./pages/FinancialIntelligencePage").then((m) => ({
+    default: m.FinancialIntelligencePage,
+  }))
+);
+const AgentWorkspacePage = lazy(() =>
+  import("./pages/AgentWorkspacePage").then((m) => ({
+    default: m.AgentWorkspacePage,
+  }))
+);
 
 export function App() {
   const [activePage, setActivePage] = useState<PageKey>("dashboard");
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
+  const [selectedReconciliationId, setSelectedReconciliationId] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [organization, setOrganization] = useState<AuthOrganization | null>(null);
   const [authChecking, setAuthChecking] = useState<boolean>(() => Boolean(getStoredToken()));
@@ -48,6 +77,11 @@ export function App() {
   function handleSelectDocument(documentId: string) {
     setSelectedDocumentId(documentId);
     setActivePage("document-preview");
+  }
+
+  function handleOpenReconciliation(reconciliationId: string) {
+    setSelectedReconciliationId(reconciliationId);
+    setActivePage("reconciliation");
   }
 
   if (authChecking) {
@@ -103,20 +137,44 @@ export function App() {
         </header>
 
         <main className="flex-1 p-6">
-          {activePage === "dashboard" && <DashboardPage />}
-          {activePage === "documents" && (
-            <DocumentUploadPage onSelectDocument={handleSelectDocument} />
-          )}
-          {activePage === "document-preview" && selectedDocumentId && (
-            <DocumentPreviewPage
-              documentId={selectedDocumentId}
-              onBack={() => setActivePage("documents")}
-            />
-          )}
-          {activePage === "reconciliation" && <ReconciliationPage userRole={user.role} />}
-          {activePage === "risk" && <RiskAnalysisPage />}
-          {activePage === "approvals" && <ApprovalCenterPage />}
-          {activePage === "audit" && <AuditLogsPage />}
+          <Suspense fallback={<LoadingState label="Loading workspace..." />}>
+            {activePage === "dashboard" && <DashboardPage />}
+            {activePage === "documents" && (
+              <DocumentUploadPage onSelectDocument={handleSelectDocument} />
+            )}
+            {activePage === "document-preview" && selectedDocumentId && (
+              <DocumentPreviewPage
+                documentId={selectedDocumentId}
+                onBack={() => setActivePage("documents")}
+              />
+            )}
+            {activePage === "reconciliation" && (
+              <ReconciliationPage
+                userRole={user.role}
+                initialReconciliationId={selectedReconciliationId}
+              />
+            )}
+            {activePage === "suppliers" && (
+              <SuppliersPage onOpenReconciliation={handleOpenReconciliation} />
+            )}
+            {activePage === "intelligence" && (
+              <FinancialIntelligencePage onOpenReconciliation={handleOpenReconciliation} />
+            )}
+            {activePage === "agent" && (
+              <AgentWorkspacePage
+                userRole={user.role}
+                onOpenReconciliation={handleOpenReconciliation}
+              />
+            )}
+            {activePage === "risk" && <RiskAnalysisPage />}
+            {activePage === "approvals" && (
+              <ApprovalCenterPage
+                userRole={user.role}
+                onInspectReconciliation={handleOpenReconciliation}
+              />
+            )}
+            {activePage === "audit" && <AuditLogsPage />}
+          </Suspense>
         </main>
       </div>
     </div>

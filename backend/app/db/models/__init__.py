@@ -1,3 +1,4 @@
+from app.db.models.agent_channel import AgentConversation, AgentMessage, PendingClarification
 from app.db.models.approval import Approval
 from app.db.models.audit_log import AuditLog
 from app.db.models.document import Document, DocumentExtraction
@@ -10,6 +11,9 @@ from app.db.models.supplier import Supplier
 from app.db.models.user import User
 
 __all__ = [
+    "AgentConversation",
+    "AgentMessage",
+    "PendingClarification",
     "Approval",
     "AuditLog",
     "Discrepancy",

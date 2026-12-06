@@ -7,10 +7,16 @@ import { api } from "../services/api";
 import type { DocumentRecord, ReconciliationRecord } from "../types";
 import { formatDateTime, formatINR } from "../utils/format";
 
-export function ReconciliationPage({ userRole = "VIEWER" }: { userRole?: string }) {
+export function ReconciliationPage({
+  userRole = "VIEWER",
+  initialReconciliationId = null,
+}: {
+  userRole?: string;
+  initialReconciliationId?: string | null;
+}) {
   const [records, setRecords] = useState<ReconciliationRecord[]>([]);
   const [documents, setDocuments] = useState<DocumentRecord[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialReconciliationId);
 
   const [poDocId, setPoDocId] = useState("");
   const [grnDocId, setGrnDocId] = useState("");
@@ -247,6 +253,47 @@ export function ReconciliationPage({ userRole = "VIEWER" }: { userRole?: string 
                   </div>
                 )}
 
+                <div className="overflow-x-auto">
+                  <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Three-Document Summary Comparison
+                  </h4>
+                  <table className="w-full text-left text-xs border border-slate-100 rounded-lg overflow-hidden">
+                    <thead className="bg-slate-50 text-slate-500">
+                      <tr>
+                        <th className="px-3 py-2">Field</th>
+                        <th className="px-3 py-2">Purchase Order</th>
+                        <th className="px-3 py-2">Goods Receipt Note</th>
+                        <th className="px-3 py-2">Supplier Invoice</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      <tr>
+                        <td className="px-3 py-2 font-medium text-slate-600">Document File</td>
+                        <td className="px-3 py-2 text-slate-800">
+                          {documents.find((doc) => doc.id === selectedRec.po_document_id)?.original_filename ??
+                            (selectedRec.po_document_id ? `${selectedRec.po_document_id.slice(0, 8)}...` : "Not linked")}
+                        </td>
+                        <td className="px-3 py-2 text-slate-800">
+                          {documents.find((doc) => doc.id === selectedRec.grn_document_id)?.original_filename ??
+                            (selectedRec.grn_document_id ? `${selectedRec.grn_document_id.slice(0, 8)}...` : "Not linked")}
+                        </td>
+                        <td className="px-3 py-2 text-slate-800 font-medium">
+                          {documents.find((doc) => doc.id === selectedRec.invoice_document_id)?.original_filename ??
+                            (selectedRec.invoice_document_id ? `${selectedRec.invoice_document_id.slice(0, 8)}...` : "Not linked")}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="px-3 py-2 font-medium text-slate-600">Total Amount</td>
+                        <td className="px-3 py-2 text-slate-800">{formatINR(selectedRec.po_total_amount)}</td>
+                        <td className="px-3 py-2 text-slate-500">Quantity Verified</td>
+                        <td className="px-3 py-2 font-semibold text-slate-900">
+                          {formatINR(selectedRec.invoice_total_amount)}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
                 {selectedRec.line_item_matches && selectedRec.line_item_matches.length > 0 && (
                   <div className="overflow-x-auto">
                     <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -313,6 +360,29 @@ export function ReconciliationPage({ userRole = "VIEWER" }: { userRole?: string 
                           </span>
                         </div>
                         <p className="text-slate-700">{d.explanation}</p>
+                        {(d.expected_value || d.actual_value || (d.source_references && Object.keys(d.source_references).length > 0)) && (
+                          <div className="mt-1.5 flex flex-wrap gap-2 text-[11px] text-slate-600">
+                            {d.expected_value && (
+                              <span className="rounded bg-white/80 px-2 py-0.5 border border-amber-200">
+                                Expected: <strong>{d.expected_value}</strong>
+                              </span>
+                            )}
+                            {d.actual_value && (
+                              <span className="rounded bg-white/80 px-2 py-0.5 border border-amber-200">
+                                Actual: <strong>{d.actual_value}</strong>
+                              </span>
+                            )}
+                            {d.source_references &&
+                              Object.entries(d.source_references).map(([refKey, refVal]) => (
+                                <span
+                                  key={refKey}
+                                  className="rounded bg-white/80 px-2 py-0.5 border border-amber-200"
+                                >
+                                  {refKey.replace(/_/g, " ")}: <strong>{String(refVal)}</strong>
+                                </span>
+                              ))}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,10 +9,51 @@ from app.core.exceptions import AppError
 from app.core.security import get_current_user, require_roles
 from app.db.models import Approval, Reconciliation, User
 from app.db.session import get_db
+from app.schemas.analytics import ApprovalQueueItemOut
 from app.schemas.approval import ApprovalDecisionRequest, ApprovalOut
+from app.services.analytics_service import get_enriched_approval_queue
 from app.services.audit_service import record_audit_log
 
 router = APIRouter(prefix="/approvals", tags=["Approvals"])
+
+
+@router.get("/queue", response_model=list[ApprovalQueueItemOut])
+def approval_queue(
+    status_filter: str | None = Query(default=None, alias="status"),
+    outcome: str | None = Query(default=None),
+    search: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[ApprovalQueueItemOut]:
+    """List enriched approval queue items with search and filters."""
+    return get_enriched_approval_queue(
+        db=db,
+        organization_id=current_user.organization_id,
+        status_filter=status_filter,
+        outcome_filter=outcome,
+        search=search,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get("/pending", response_model=list[ApprovalQueueItemOut])
+def pending_approvals(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[ApprovalQueueItemOut]:
+    """List only pending approvals scoped to the user's organization."""
+    return get_enriched_approval_queue(
+        db=db,
+        organization_id=current_user.organization_id,
+        status_filter="pending",
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("", response_model=list[ApprovalOut])

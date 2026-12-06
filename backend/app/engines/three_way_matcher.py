@@ -198,7 +198,15 @@ def reconcile_three_way(
 ) -> ThreeWayResult:
     """Execute deterministic + SIE-assisted three-way reconciliation."""
     started = time.perf_counter()
-    refs = source_refs or {}
+    refs = dict(source_refs or {})
+    if po_data and not refs.get("po_number"):
+        po_ref = (po_data.get("purchase_order") or {}).get("po_number")
+        if po_ref:
+            refs["po_number"] = str(po_ref)
+    if invoice_data and not refs.get("invoice_number"):
+        inv_ref = (invoice_data.get("invoice") or {}).get("invoice_number")
+        if inv_ref:
+            refs["invoice_number"] = str(inv_ref)
     findings: list[ThreeWayFinding] = []
     line_item_matches: list[dict[str, Any]] = []
     risk_score = ZERO
@@ -319,6 +327,7 @@ def reconcile_three_way(
     inv_po_ref = (invoice_data.get("invoice") or {}).get("purchase_order_number")
     po_num = ((po_data or {}).get("purchase_order") or {}).get("po_number")
     if inv_po_ref and po_num and inv_po_ref.strip().upper() != po_num.strip().upper():
+        has_uncertain_match = True
         risk_score += Decimal("20.00")
         findings.append(
             ThreeWayFinding(
@@ -363,9 +372,9 @@ def reconcile_three_way(
     used_grn: set[int] = set()
     has_partial_delivery = False
     has_partial_invoicing = False
-    has_uncertain_match = False
+    has_uncertain_match = any(f.category == "po_reference_mismatch" for f in findings)
     has_within_tolerance = False
-    has_hard_mismatch = False
+    has_hard_mismatch = any(f.category == "gstin_mismatch" for f in findings)
 
     for inv_idx, inv_item in enumerate(inv_items):
         po_idx, po_method, po_score, po_uncertain, po_expl = (
@@ -399,8 +408,64 @@ def reconcile_three_way(
         po_price = _d(po_item.get("unit_price")) if po_item else None
         inv_gst = _d(inv_item.get("gst_rate"))
         po_gst = _d(po_item.get("gst_rate")) if po_item else None
+        inv_uom = _norm(inv_item.get("unit"))
+        po_uom = _norm(po_item.get("unit")) if po_item else ""
+        inv_hsn = str(inv_item.get("hsn_sac_code") or "").strip()
+        po_hsn = str(po_item.get("hsn_sac_code") or "").strip() if po_item else ""
 
         item_status = "MATCHED"
+        if (inv_qty is not None and inv_qty < ZERO) or (inv_price is not None and inv_price < ZERO):
+            has_hard_mismatch = True
+            item_status = "MISMATCHED"
+            risk_score += Decimal("30.00")
+            findings.append(
+                ThreeWayFinding(
+                    category="invalid_negative_value",
+                    severity="high",
+                    field_name=f"items[{inv_idx}]",
+                    expected_value=">= 0",
+                    actual_value=f"qty={inv_qty}, unit_price={inv_price}",
+                    variance_amount=ZERO,
+                    explanation=f"Negative quantity or unit price detected on '{inv_item.get('description')}'.",
+                    source_references=refs,
+                )
+            )
+
+        if inv_uom and po_uom and inv_uom != po_uom:
+            has_uncertain_match = True
+            if item_status == "MATCHED":
+                item_status = "NEEDS_REVIEW"
+            risk_score += Decimal("15.00")
+            findings.append(
+                ThreeWayFinding(
+                    category="uom_mismatch",
+                    severity="medium",
+                    field_name=f"items[{inv_idx}].unit",
+                    expected_value=str(po_item.get("unit")) if po_item else po_uom,
+                    actual_value=str(inv_item.get("unit")),
+                    variance_amount=ZERO,
+                    explanation=f"Unit of measure mismatch for '{inv_item.get('description')}': PO={po_uom}, Invoice={inv_uom}.",
+                    source_references=refs,
+                )
+            )
+
+        if inv_hsn and po_hsn and inv_hsn != po_hsn:
+            has_uncertain_match = True
+            if item_status == "MATCHED":
+                item_status = "NEEDS_REVIEW"
+            risk_score += Decimal("15.00")
+            findings.append(
+                ThreeWayFinding(
+                    category="hsn_mismatch",
+                    severity="medium",
+                    field_name=f"items[{inv_idx}].hsn_sac_code",
+                    expected_value=po_hsn,
+                    actual_value=inv_hsn,
+                    variance_amount=ZERO,
+                    explanation=f"HSN/SAC code mismatch for '{inv_item.get('description')}': PO={po_hsn}, Invoice={inv_hsn}.",
+                    source_references=refs,
+                )
+            )
         if po_uncertain or grn_uncertain:
             has_uncertain_match = True
             item_status = "NEEDS_REVIEW"
@@ -609,6 +674,21 @@ def reconcile_three_way(
     inv_tax = _d(inv_totals.get("total_tax"))
     inv_disc = _d(inv_totals.get("total_discount"), ZERO) or ZERO
     inv_round = _d(inv_totals.get("round_off"), ZERO) or ZERO
+    if inv_total < ZERO or (inv_sub is not None and inv_sub < ZERO) or (inv_tax is not None and inv_tax < ZERO):
+        has_hard_mismatch = True
+        risk_score += Decimal("30.00")
+        findings.append(
+            ThreeWayFinding(
+                category="invalid_negative_value",
+                severity="high",
+                field_name="totals",
+                expected_value=">= 0.00",
+                actual_value=f"subtotal={inv_sub}, tax={inv_tax}, grand_total={inv_total}",
+                variance_amount=abs(inv_total),
+                explanation="Negative monetary total detected in Supplier Invoice totals.",
+                source_references=refs,
+            )
+        )
     if inv_sub is not None and inv_tax is not None:
         expected_inv_grand = (inv_sub - inv_disc + inv_tax + inv_round).quantize(Decimal("0.01"))
         if abs(expected_inv_grand - inv_total) > amount_tolerance_inr:

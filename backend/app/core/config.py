@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import List
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,12 +13,15 @@ class Settings(BaseSettings):
     APP_VERSION: str = "0.1.0"
     API_V1_PREFIX: str = "/api/v1"
     ENVIRONMENT: str = "development"
+    DEBUG: bool = False
     LOG_LEVEL: str = "INFO"
 
     # Database
     DATABASE_URL: str = (
         "postgresql+psycopg://ledgerguard:ledgerguard_dev_pass@localhost:5432/ledgerguard_db"
     )
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
 
     # CORS
     CORS_ORIGINS: List[str] = [
@@ -39,9 +42,20 @@ class Settings(BaseSettings):
     SIE_EMBED_MODEL: str = "Snowflake/snowflake-arctic-embed-l-v2.0"
     SIE_RERANK_MODEL: str = "Qwen/Qwen3-Reranker-0.6B"
     SIE_EXTRACT_MODEL: str = "urchade/gliner_multi-v2.1"
+    SIE_GUARD_MODEL: str = "Qwen/Qwen3Guard-Gen-4B"
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     GEMINI_TIMEOUT_S: float = 30.0
+
+    # Multi-channel Voice & WhatsApp Cloud API
+    AUDIO_MAX_SIZE_MB: int = 15
+    ALLOWED_AUDIO_EXTENSIONS: tuple[str, ...] = ("wav", "mp3", "ogg", "m4a", "webm")
+    WHATSAPP_ACCESS_TOKEN: str = ""
+    WHATSAPP_PHONE_NUMBER_ID: str = ""
+    WHATSAPP_VERIFY_TOKEN: str = ""
+    WHATSAPP_APP_SECRET: str = ""
+    WHATSAPP_API_VERSION: str = "v21.0"
+    WHATSAPP_TEST_RECIPIENT: str = ""
 
     # Authentication & RBAC
     JWT_SECRET_KEY: str = "dev-only-change-me-in-production-32bytes"
@@ -71,6 +85,26 @@ class Settings(BaseSettings):
         if normalized not in {"mock", "production"}:
             raise ValueError("SIE_MODE must be either 'mock' or 'production'")
         return normalized
+
+    @model_validator(mode="after")
+    def validate_production_settings(self) -> "Settings":
+        env = self.ENVIRONMENT.strip().lower()
+        if env == "production":
+            if self.DEBUG:
+                raise ValueError("DEBUG must be false in production.")
+            if (
+                not self.JWT_SECRET_KEY
+                or self.JWT_SECRET_KEY == "dev-only-change-me-in-production-32bytes"
+                or len(self.JWT_SECRET_KEY) < 32
+            ):
+                raise ValueError(
+                    "JWT_SECRET_KEY must be set to a strong secret (>= 32 chars) in production."
+                )
+            if not self.CORS_ORIGINS or any(origin == "*" for origin in self.CORS_ORIGINS):
+                raise ValueError(
+                    "CORS_ORIGINS must specify explicit frontend origins (no wildcard '*') in production."
+                )
+        return self
 
     @property
     def max_upload_size_bytes(self) -> int:

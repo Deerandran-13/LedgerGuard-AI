@@ -1,11 +1,14 @@
 import {
   AlertTriangle,
+  Building2,
   CheckSquare,
   FileUp,
   GitCompare,
   History,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
+  ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
 import type { AuthUser, HealthStatus, PageKey } from "../../types";
@@ -24,6 +27,9 @@ const NAV_ITEMS: { key: PageKey; label: string; icon: typeof LayoutDashboard; ro
   { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { key: "documents", label: "Document Upload", icon: FileUp, roles: ["ADMIN", "FINANCE_MANAGER", "ACCOUNTANT"] },
   { key: "reconciliation", label: "Reconciliation", icon: GitCompare },
+  { key: "suppliers", label: "Supplier Intelligence", icon: Building2 },
+  { key: "intelligence", label: "Exposure & Priority", icon: ShieldAlert },
+  { key: "agent", label: "Multi-Channel Agent", icon: MessageSquare },
   { key: "risk", label: "Risk Analysis", icon: AlertTriangle },
   { key: "approvals", label: "Approval Center", icon: CheckSquare },
   { key: "audit", label: "Audit Logs", icon: History },

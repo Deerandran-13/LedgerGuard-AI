@@ -42,3 +42,22 @@ def health_check(db: Session = Depends(get_db)) -> HealthResponse | JSONResponse
     if http_status != status.HTTP_200_OK:
         return JSONResponse(status_code=http_status, content=payload.model_dump(mode="json"))
     return payload
+
+
+@router.get("/health/ready")
+def readiness_check(db: Session = Depends(get_db)) -> JSONResponse:
+    """Readiness probe verifying database connectivity and persistent upload directory."""
+    settings = get_settings()
+    try:
+        db.execute(text("SELECT 1"))
+        settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    except Exception as exc:
+        logger.error("Readiness check failed: %s", type(exc).__name__)
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"ready": False, "database": "unavailable"},
+        )
+    return JSONResponse(
+        status_code=status.HTTP_200_OK,
+        content={"ready": True, "database": "connected", "environment": settings.ENVIRONMENT},
+    )

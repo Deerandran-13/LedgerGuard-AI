@@ -1,4 +1,7 @@
 import type {
+  AgentConversation,
+  AnalyticsOverview,
+  ApprovalQueueItem,
   ApprovalRecord,
   AuditLogRecord,
   AuthOrganization,
@@ -8,9 +11,15 @@ import type {
   DocumentDetailRecord,
   DocumentExtractionRecord,
   DocumentRecord,
+  DuplicateFinding,
+  FinancialExposure,
   HealthStatus,
+  PriorityItem,
   ReconciliationRecord,
+  SupplierDetail,
+  SupplierIntelligence,
   SupplierRecord,
+  WhatsAppStatus,
 } from "../types";
 
 export const API_BASE_URL =
@@ -87,6 +96,25 @@ export const api = {
     }),
   getMe: () => request<AuthUser>("/auth/me"),
   getDashboardSummary: () => request<DashboardSummary>("/dashboard/summary"),
+  getAnalyticsOverview: (startDate?: string, endDate?: string) => {
+    const params = new URLSearchParams();
+    if (startDate) params.set("start_date", startDate);
+    if (endDate) params.set("end_date", endDate);
+    const qs = params.toString();
+    return request<AnalyticsOverview>(`/analytics/overview${qs ? `?${qs}` : ""}`);
+  },
+  getSupplierIntelligence: (sortBy = "value") =>
+    request<SupplierIntelligence[]>(`/suppliers/intelligence?sort_by=${sortBy}`),
+  getSupplierDetail: (supplierKey: string) =>
+    request<SupplierDetail>(`/suppliers/${encodeURIComponent(supplierKey)}/analytics`),
+  getApprovalQueue: (params?: { status?: string; outcome?: string; search?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.status) q.set("status", params.status);
+    if (params?.outcome) q.set("outcome", params.outcome);
+    if (params?.search) q.set("search", params.search);
+    const qs = q.toString();
+    return request<ApprovalQueueItem[]>(`/approvals/queue${qs ? `?${qs}` : ""}`);
+  },
   getDocuments: () => request<DocumentRecord[]>("/documents"),
   getDocumentDetail: (documentId: string) =>
     request<DocumentDetailRecord>(`/documents/${documentId}`),
@@ -169,4 +197,79 @@ export const api = {
       body: JSON.stringify({ decision, notes: notes || null }),
     }),
   getAuditLogs: () => request<AuditLogRecord[]>("/audit-logs"),
+  getDuplicateInvoices: () => request<DuplicateFinding[]>("/intelligence/duplicates"),
+  getFinancialExposure: (params?: { start_date?: string; end_date?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.start_date) qs.set("start_date", params.start_date);
+    if (params?.end_date) qs.set("end_date", params.end_date);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return request<FinancialExposure>(`/intelligence/exposure${suffix}`);
+  },
+  getReviewPriorities: (params?: { start_date?: string; end_date?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.start_date) qs.set("start_date", params.start_date);
+    if (params?.end_date) qs.set("end_date", params.end_date);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return request<PriorityItem[]>(`/intelligence/priorities${suffix}`);
+  },
+  downloadFinancialReportCsv: async (
+    reportType: string,
+    params?: { start_date?: string; end_date?: string }
+  ): Promise<{ blob: Blob; filename: string }> => {
+    const qs = new URLSearchParams({ report_type: reportType });
+    if (params?.start_date) qs.set("start_date", params.start_date);
+    if (params?.end_date) qs.set("end_date", params.end_date);
+    const token = getStoredToken();
+    const res = await fetch(`${API_BASE_URL}/intelligence/reports/export?${qs.toString()}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      throw new Error(`Report export failed (${res.status})`);
+    }
+    const disp = res.headers.get("Content-Disposition") || "";
+    const match = /filename="([^"]+)"/.exec(disp);
+    return {
+      blob: await res.blob(),
+      filename: match?.[1] ?? `ledgerguard_${reportType}.csv`,
+    };
+  },
+  getWhatsAppStatus: () => request<WhatsAppStatus>("/whatsapp/status"),
+  getAgentConversations: () => request<AgentConversation[]>("/agent/conversations"),
+  submitAgentText: (payload: {
+    text: string;
+    channel?: "web_text" | "whatsapp";
+    preferred_language?: "en" | "ta" | "auto";
+    conversation_id?: string;
+  }) =>
+    request<AgentConversation>("/agent/intake/text", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  submitAgentVoice: async (
+    file: File,
+    preferredLanguage: "en" | "ta" | "auto",
+    transcriptOverride?: string
+  ): Promise<AgentConversation> => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("preferred_language", preferredLanguage);
+    if (transcriptOverride) form.append("transcript_override", transcriptOverride);
+    const token = getStoredToken();
+    const res = await fetch(`${API_BASE_URL}/agent/intake/voice`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: form,
+    });
+    if (!res.ok) throw new Error(`Voice intake failed (${res.status})`);
+    return (await res.json()) as AgentConversation;
+  },
+  answerClarification: (
+    clarificationId: string,
+    answerText: string,
+    preferredLanguage: "en" | "ta" | "auto" = "auto"
+  ) =>
+    request<AgentConversation>(`/agent/clarifications/${clarificationId}/answer`, {
+      method: "POST",
+      body: JSON.stringify({ answer_text: answerText, preferred_language: preferredLanguage }),
+    }),
 };

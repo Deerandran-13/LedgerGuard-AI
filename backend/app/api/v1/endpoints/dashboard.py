@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.security import get_current_user
-from app.db.models import Approval, AuditLog, Invoice, Reconciliation, User
+from app.db.models import Approval, AuditLog, Document, Invoice, Reconciliation, User
 from app.db.session import get_db
 from app.schemas.audit_log import AuditLogOut
 
@@ -29,7 +29,18 @@ def get_dashboard_summary(
 ) -> DashboardSummaryOut:
     """Return live aggregated metrics scoped to the authenticated user's organization."""
     org_id = current_user.organization_id
-    total_invoices = db.scalar(select(func.count(Invoice.id))) or 0
+    if org_id is not None:
+        total_invoices = (
+            db.scalar(
+                select(func.count(Document.id)).where(
+                    Document.organization_id == org_id,
+                    Document.category.in_(["INVOICE", "SUPPLIER_INVOICE"]),
+                )
+            )
+            or 0
+        )
+    else:
+        total_invoices = db.scalar(select(func.count(Invoice.id))) or 0
 
     app_query = select(func.count(Approval.id)).join(Reconciliation).where(Approval.decision == "pending")
     ver_query = select(func.count(Reconciliation.id)).where(Reconciliation.status == "matched")
