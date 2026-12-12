@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Smartphone,
   Square,
+  Upload,
 } from "lucide-react";
 import { ErrorBanner } from "../components/common/ErrorBanner";
 import { LoadingState } from "../components/common/LoadingState";
@@ -36,6 +37,7 @@ export function AgentWorkspacePage({
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const audioInputRef = useRef<HTMLInputElement | null>(null);
   const timerRef = useRef<number | null>(null);
   const [clarAnswers, setClarAnswers] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -91,7 +93,10 @@ export function AgentWorkspacePage({
 
   async function handleVoiceSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!audioFile) return;
+    if (!audioFile) {
+      audioInputRef.current?.click();
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -101,6 +106,9 @@ export function AgentWorkspacePage({
         transcriptHint.trim() || undefined
       );
       setAudioFile(null);
+      if (audioInputRef.current) {
+        audioInputRef.current.value = "";
+      }
       setTranscriptHint("");
       setSelectedId(conv.id);
       await loadWorkspace();
@@ -282,11 +290,25 @@ export function AgentWorkspacePage({
               <h3 className="text-sm font-semibold text-slate-900">Voice / Audio Recording Intake</h3>
             </div>
             <input
+              ref={audioInputRef}
               type="file"
               accept=".wav,.mp3,.ogg,.m4a,.webm,audio/*"
               onChange={(e) => setAudioFile(e.target.files?.[0] ?? null)}
-              className="block w-full text-xs text-slate-600"
+              className="hidden"
             />
+            <button
+              type="button"
+              onClick={() => audioInputRef.current?.click()}
+              className="flex w-full items-center justify-between rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-left text-xs text-slate-700 hover:border-cyan-500 hover:bg-cyan-50/40"
+            >
+              <span className="inline-flex items-center gap-2 truncate">
+                <Upload className="h-3.5 w-3.5 shrink-0 text-cyan-600" />
+                {audioFile ? audioFile.name : "Choose audio file (.wav, .mp3, .ogg, .m4a, .webm)"}
+              </span>
+              <span className="shrink-0 font-medium text-cyan-700">
+                {audioFile ? "Change" : "Browse"}
+              </span>
+            </button>
             <input
               type="text"
               value={transcriptHint}
@@ -317,11 +339,15 @@ export function AgentWorkspacePage({
               )}
               <button
                 type="submit"
-                disabled={submitting || !audioFile}
+                disabled={submitting}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-cyan-700 disabled:opacity-50"
               >
-                <Mic className="h-3.5 w-3.5" />
-                {submitting ? "Transcribing..." : "Upload & Transcribe Audio"}
+                <Upload className="h-3.5 w-3.5" />
+                {submitting
+                  ? "Transcribing..."
+                  : audioFile
+                    ? "Upload & Transcribe Audio"
+                    : "Select & Upload Audio"}
               </button>
             </div>
           </form>

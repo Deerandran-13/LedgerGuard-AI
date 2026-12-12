@@ -4,12 +4,13 @@ import logging
 import uuid
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.exceptions import AppError
 from app.core.security import get_current_user
-from app.db.models import Document, User
+from app.db.models import Document, Organization, User
 from app.db.session import get_db
 from app.document_processing.extraction_pipeline import process_document_pipeline
 from app.schemas.agent_channel import WhatsAppStatusOut
@@ -24,6 +25,17 @@ from app.services.whatsapp_service import (
 
 router = APIRouter(prefix="/whatsapp", tags=["WhatsApp Cloud API"])
 logger = logging.getLogger(__name__)
+
+
+def _resolve_default_org_id(db: Session) -> uuid.UUID | None:
+    """Attach inbound WhatsApp records to the primary active organization when available."""
+    org = db.scalar(
+        select(Organization)
+        .where(Organization.is_active.is_(True))
+        .order_by(Organization.created_at.asc())
+        .limit(1)
+    )
+    return org.id if org is not None else None
 
 
 @router.get("/status", response_model=WhatsAppStatusOut)
@@ -62,6 +74,7 @@ async def receive_whatsapp_webhook(
         raise AppError("Invalid WhatsApp webhook signature.", status_code=401, code="INVALID_WEBHOOK_SIGNATURE")
 
     payload = json.loads(raw_body.decode("utf-8") or "{}")
+    org_id = _resolve_default_org_id(db)
     processed = 0
     for entry in payload.get("entry") or []:
         for change in entry.get("changes") or []:
@@ -85,7 +98,7 @@ async def receive_whatsapp_webhook(
                         conv = process_text_intake(
                             db=db,
                             text=body_text,
-                            organization_id=None,
+                            organization_id=org_id,
                             user=None,
                             channel="whatsapp",
                             preferred_language="auto",
@@ -105,6 +118,7 @@ async def receive_whatsapp_webhook(
                         target = upload_dir / stored_name
                         target.write_bytes(data)
                         doc = Document(
+                            organization_id=org_id,
                             category="SUPPLIER_INVOICE",
                             original_filename=filename,
                             stored_filename=stored_name,
@@ -132,7 +146,7 @@ async def receive_whatsapp_webhook(
                         conv = process_text_intake(
                             db=db,
                             text=tr.transcript or "unclear audio",
-                            organization_id=None,
+                            organization_id=org_id,
                             user=None,
                             channel="whatsapp",
                             preferred_language=tr.language,
